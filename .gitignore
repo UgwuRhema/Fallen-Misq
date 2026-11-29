@@ -1,1 +1,5 @@
-zig-out/bin
+zig-out/
+.zig-cache/
+fallen-misq.save
+shots/
+*.core
