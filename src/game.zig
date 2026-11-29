@@ -268,6 +268,7 @@ pub const Game = struct {
     mouse: Vec2 = .{},
     quit: bool = false,
     save_valid: bool = false,
+    debug_auto_advance: bool = false,
 
     projectiles: [core.MAX_PROJECTILES]core.Projectile = [_]core.Projectile{.{}} ** core.MAX_PROJECTILES,
     particles: [core.MAX_PARTICLES]core.Particle = [_]core.Particle{.{}} ** core.MAX_PARTICLES,
@@ -712,11 +713,13 @@ pub const Game = struct {
         }
     }
 
-    fn activateBoss(self: *Game, kind: core.EnemyKind) void {
+    pub fn activateBoss(self: *Game, kind: core.EnemyKind) void {
         var i: usize = 0;
         while (i < self.zone.enemy_count) : (i += 1) {
             const e = &self.zone.enemies[i];
-            if (!e.active or e.kind != kind) continue;
+            // Dormant bosses are stored with active = false; they are the ones
+            // that need waking here. Skip only enemies already dead.
+            if (e.kind != kind or e.state == .dead) continue;
             e.active = true;
             e.state = .idle;
             e.aggro = true;
@@ -1000,6 +1003,7 @@ pub const Game = struct {
         if (rl.IsKeyPressed(rl.KEY_TWO)) chosen = 1;
         if (rl.IsKeyPressed(rl.KEY_THREE)) chosen = 2;
         if (rl.IsKeyPressed(rl.KEY_ENTER) or rl.IsKeyPressed(rl.KEY_KP_ENTER) or rl.IsKeyPressed(rl.KEY_SPACE)) chosen = self.upgrade_sel;
+        if (self.debug_auto_advance) chosen = 0;
         if (chosen) |idx| self.applyUpgrade(self.upgrade_cards[idx]);
     }
 
@@ -1115,8 +1119,9 @@ pub const Game = struct {
         const line = self.lines[self.line_idx];
         self.line_reveal += dt * 58.0;
         if (self.line_reveal >= @as(f32, @floatFromInt(line.text.len))) self.line_done = true;
-        const advance = rl.IsKeyPressed(rl.KEY_SPACE) or rl.IsKeyPressed(rl.KEY_ENTER) or
+        var advance = rl.IsKeyPressed(rl.KEY_SPACE) or rl.IsKeyPressed(rl.KEY_ENTER) or
             rl.IsKeyPressed(rl.KEY_KP_ENTER) or rl.IsMouseButtonPressed(rl.MOUSE_BUTTON_LEFT);
+        if (self.debug_auto_advance and self.line_reveal > 6) advance = true;
         if (advance) {
             self.audio.playSfx(.ui);
             if (!self.line_done) {
@@ -1132,8 +1137,9 @@ pub const Game = struct {
     fn updateVerse(self: *Game, dt: f32) void {
         self.verse_t += dt;
         if (self.verse_t < 0.35) return;
-        const advance = rl.IsKeyPressed(rl.KEY_SPACE) or rl.IsKeyPressed(rl.KEY_ENTER) or
+        var advance = rl.IsKeyPressed(rl.KEY_SPACE) or rl.IsKeyPressed(rl.KEY_ENTER) or
             rl.IsKeyPressed(rl.KEY_KP_ENTER) or rl.IsMouseButtonPressed(rl.MOUSE_BUTTON_LEFT) or rl.IsKeyPressed(rl.KEY_ESCAPE);
+        if (self.debug_auto_advance and self.verse_t > 0.5) advance = true;
         if (!advance) return;
         self.audio.playSfx(.ui);
         if (self.verse_from_dialogue) {
@@ -1576,12 +1582,11 @@ pub const Game = struct {
             const t = &self.zone.triggers[i];
             if (!t.active or t.fired) continue;
             if (!t.rect.contains(self.player.pos)) continue;
-            if (t.scene == .vane_intro and self.hasLiveGuards()) {
-                if (self.vane_block_t <= 0) {
-                    self.showToast("Cut down the courtyard guards before you face Vane.");
-                    self.vane_block_t = 4.0;
-                }
-                continue;
+            // Warn about lingering guards, but never hold the boss back: a
+            // stuck or missed guard must not make Vane impossible to meet.
+            if (t.scene == .vane_intro and self.hasLiveGuards() and self.vane_block_t <= 0) {
+                self.showToast("Vane steps out — the courtyard guards still live!");
+                self.vane_block_t = 4.0;
             }
             if (t.scene == .darius_intro and !self.progress.amara_rescued) continue;
             t.fired = true;

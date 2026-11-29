@@ -16,6 +16,8 @@ fn usage() void {
         \\  --autostart          Begin a new journey immediately.
         \\  --zone=<name>        Start in a zone: estate, ashwood, keep, capital, manor, sanctum.
         \\  --scene=<name>       Jump directly to a story scene (debug aid).
+        \\  --boss=<kind>        Wake a dormant boss (vane, darius, morvane).
+        \\  --auto-advance       Auto-advance dialogue, verses, and upgrades.
         \\  --smoke              Render a short run and exit.
         \\  --frames=<n>         Frame count for smoke runs (default 90).
         \\  --shot=<path.png>    Save a screenshot, then exit.
@@ -107,6 +109,8 @@ pub fn main() !void {
     var frames: u32 = 90;
     var zone_override: ?core.ZoneId = null;
     var scene_override: ?core.SceneId = null;
+    var boss_override: ?core.EnemyKind = null;
+    var auto_advance = false;
     var shot_buf: [1024:0]u8 = [_:0]u8{0} ** 1024;
     var shot: ?[:0]u8 = null;
 
@@ -139,6 +143,11 @@ pub fn main() !void {
         } else if (std.mem.eql(u8, arg, "--scene") and i + 1 < args.len) {
             i += 1;
             scene_override = std.meta.stringToEnum(core.SceneId, args[i]);
+        } else if (std.mem.eql(u8, arg, "--auto-advance")) {
+            auto_advance = true;
+        } else if (std.mem.startsWith(u8, arg, "--boss=")) {
+            boss_override = std.meta.stringToEnum(core.EnemyKind, arg[7..]);
+            if (boss_override == null) std.debug.print("unknown boss: {s}\n", .{arg[7..]});
         } else if (std.mem.startsWith(u8, arg, "--shot=")) {
             shot = std.fmt.bufPrintZ(&shot_buf, "{s}", .{arg[7..]}) catch null;
             smoke = true;
@@ -187,6 +196,10 @@ pub fn main() !void {
     if (scene_override) |sid| {
         game.startScene(sid);
     }
+    if (boss_override) |kind| {
+        game.activateBoss(kind);
+    }
+    game.debug_auto_advance = auto_advance;
 
     const capture_frame: u32 = if (frames > 6) frames - 6 else frames;
     var frame: u32 = 0;
@@ -235,6 +248,16 @@ pub fn main() !void {
     }
 
     if (smoke) {
-        std.debug.print("smoke run complete: {d} frames, mode={s}, zone={s}\n", .{ frame, @tagName(game.mode), @tagName(game.zone.id) });
+        var active_boss: ?core.EnemyKind = null;
+        var ei: usize = 0;
+        while (ei < game.zone.enemy_count) : (ei += 1) {
+            const e = game.zone.enemies[ei];
+            if (e.active and e.boss and e.state != .dead) active_boss = e.kind;
+        }
+        if (active_boss) |kind| {
+            std.debug.print("smoke run complete: {d} frames, mode={s}, zone={s}, boss={s}\n", .{ frame, @tagName(game.mode), @tagName(game.zone.id), @tagName(kind) });
+        } else {
+            std.debug.print("smoke run complete: {d} frames, mode={s}, zone={s}, boss=none\n", .{ frame, @tagName(game.mode), @tagName(game.zone.id) });
+        }
     }
 }

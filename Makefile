@@ -1,4 +1,4 @@
-.PHONY: build run clean smoke test shots
+.PHONY: build run clean smoke test test-bosses shots
 
 build:
 	zig build
@@ -17,6 +17,13 @@ test: build
 		DISPLAY=$${DISPLAY:-:0} ./zig-out/bin/fallen-misq --no-audio --smoke --scene=$$s --frames=20 >/dev/null 2>&1; \
 	done
 	@echo "all story scenes rendered successfully"
+
+test-bosses: build
+	@set -e; \
+	DISPLAY=$${DISPLAY:-:0} ./zig-out/bin/fallen-misq --no-audio --smoke --zone=keep --scene=vane_intro --auto-advance --frames=300 2>&1 | grep -q 'boss=vane'; \
+	DISPLAY=$${DISPLAY:-:0} ./zig-out/bin/fallen-misq --no-audio --smoke --zone=manor --scene=darius_intro --auto-advance --frames=300 2>&1 | grep -q 'boss=darius'; \
+	DISPLAY=$${DISPLAY:-:0} ./zig-out/bin/fallen-misq --no-audio --smoke --zone=sanctum --scene=morvane_intro --auto-advance --frames=300 2>&1 | grep -q 'boss=morvane'; \
+	echo "Vane, Darius, and Morvane all activate correctly"
 
 shots: build
 	@mkdir -p shots

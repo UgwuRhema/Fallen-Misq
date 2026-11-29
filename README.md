@@ -63,6 +63,8 @@ make run
 --autostart          Start a new journey immediately
 --zone=<name>        Jump to estate|ashwood|keep|capital|manor|sanctum
 --scene=<name>       Jump to any story scene
+--boss=<kind>        Wake a dormant boss (vane, darius, morvane)
+--auto-advance       Auto-advance dialogue, verses, and upgrades
 --smoke              Render N frames and exit
 --frames=<n>         Frame count for smoke runs (default 90)
 --shot=<path.png>    Save a screenshot, then exit (path relative to cwd)
